@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CycloneWatch OI - Dashboard</title>
+    
+    <!-- Tailwind CSS pour le style rapide -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js pour les graphiques -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Leaflet CSS & JS pour la carte -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- FontAwesome pour les icônes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* Custom Scrollbar pour un look "Dark Tech" */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+        
+        .glass-panel {
+            background: rgba(31, 41, 55, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(75, 85, 99, 0.4);
+        }
+        
+        #map { height: 100%; min-height: 300px; border-radius: 0.5rem; z-index: 1; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-gray-800 border-b border-gray-700 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <i class="fa-solid fa-hurricane text-3xl text-blue-500 animate-pulse"></i>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wider">CycloneWatch <span class="text-blue-500">OI</span></h1>
+                    <p class="text-xs text-gray-400">Système de Surveillance Océan Indien</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <!-- Zone d'upload du fichier JSON généré par Python -->
+                <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm transition flex items-center gap-2">
+                    <i class="fa-solid fa-upload"></i> Charger JSON
+                    <input type="file" id="jsonInput" accept=".json" class="hidden">
+                </label>
+                <div id="status-indicator" class="flex items-center gap-2 px-3 py-1 rounded-full bg-green-900/50 border border-green-500/30 text-green-400 text-xs font-mono">
+                    <span class="w-2 h-2 rounded-full bg-green-500"></span> SYSTÈME ACTIF
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Top Metrics Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <!-- Card 1: Vent -->
+            <div class="glass-panel rounded-xl p-6 relative overflow-hidden group">
+                <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition">
+                    <i class="fa-solid fa-wind text-6xl text-blue-400"></i>
+                </div>
+                <h3 class="text-gray-400 text-sm font-medium uppercase">Vitesse Vent (Moy)</h3>
+                <div class="mt-2 flex items-baseline gap-2">
+                    <span class="text-3xl font-bold" id="val-wind">--</span>
+                    <span class="text-sm text-gray-500">km/h</span>
+                </div>
+                <div class="mt-4 h-1 w-full bg-gray-700 rounded-full overflow-hidden">
+                    <div id="bar-wind" class="h-full bg-blue-500 w-0 transition-all duration-1000"></div>
+                </div>
+            </div>
+
+            <!-- Card 2: Rafales -->
+            <div class="glass-panel rounded-xl p-6 relative overflow-hidden group">
+                <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition">
+                    <i class="fa-solid fa-flag text-6xl text-red-400"></i>
+                </div>
+                <h3 class="text-gray-400 text-sm font-medium uppercase">Rafales Max</h3>
+                <div class="mt-2 flex items-baseline gap-2">
+                    <span class="text-3xl font-bold text-red-400" id="val-gusts">--</span>
+                    <span class="text-sm text-gray-500">km/h</span>
+                </div>
+                 <div class="mt-4 h-1 w-full bg-gray-700 rounded-full overflow-hidden">
+                    <div id="bar-gusts" class="h-full bg-red-500 w-0 transition-all duration-1000"></div>
+                </div>
+            </div>
+
+            <!-- Card 3: Pression -->
+            <div class="glass-panel rounded-xl p-6 relative overflow-hidden group">
+                <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition">
+                    <i class="fa-solid fa-gauge-high text-6xl text-purple-400"></i>
+                </div>
+                <h3 class="text-gray-400 text-sm font-medium uppercase">Pression (MSL)</h3>
+                <div class="mt-2 flex items-baseline gap-2">
+                    <span class="text-3xl font-bold text-purple-400" id="val-pressure">--</span>
+                    <span class="text-sm text-gray-500">hPa</span>
+                </div>
+                <p class="text-xs text-gray-500 mt-2" id="pressure-trend">Tendance stable</p>
+            </div>
+
+            <!-- Card 4: Risque -->
+            <div class="glass-panel rounded-xl p-6 relative overflow-hidden group border-l-4 border-l-green-500" id="risk-card">
+                <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition">
+                    <i class="fa-solid fa-triangle-exclamation text-6xl text-white"></i>
+                </div>
+                <h3 class="text-gray-400 text-sm font-medium uppercase">Niveau Risque</h3>
+                <div class="mt-2">
+                    <span class="text-2xl font-bold uppercase tracking-widest" id="val-risk">NORMAL</span>
+                </div>
+                <p class="text-xs text-gray-400 mt-2">Basé sur modèles GFS</p>
+            </div>
+        </div>
+
+        <!-- Main Dashboard Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Charts Column (2/3 width) -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Wind Chart -->
+                <div class="glass-panel rounded-xl p-4">
+                    <h3 class="text-sm font-semibold text-gray-300 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-blue-500"></i> Évolution Vents & Rafales (24h)
+                    </h3>
+                    <div class="h-64">
+                        <canvas id="windChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Pressure Chart -->
+                <div class="glass-panel rounded-xl p-4">
+                    <h3 class="text-sm font-semibold text-gray-300 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-arrow-down-long text-purple-500"></i> Chute de Pression
+                    </h3>
+                    <div class="h-48">
+                        <canvas id="pressureChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map Column (1/3 width) -->
+            <div class="lg:col-span-1 flex flex-col gap-6">
+                <!-- Map Container -->
+                <div class="glass-panel rounded-xl p-1 h-80 lg:h-auto flex-grow flex flex-col">
+                     <h3 class="text-sm font-semibold text-gray-300 m-3 flex items-center gap-2">
+                        <i class="fa-solid fa-location-dot text-red-500"></i> Localisation Prévision
+                    </h3>
+                    <div id="map" class="flex-grow w-full bg-gray-800"></div>
+                </div>
+
+                <!-- Data Info -->
+                <div class="glass-panel rounded-xl p-4">
+                    <h4 class="text-xs font-bold text-gray-500 uppercase mb-2">Dernière mise à jour</h4>
+                    <p class="text-sm text-white font-mono" id="last-update">En attente de données...</p>
+                    
+                    <h4 class="text-xs font-bold text-gray-500 uppercase mt-4 mb-2">Coordonnées</h4>
+                    <p class="text-sm text-white font-mono" id="coords-display">Lat: -- | Lon: --</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Script Logic -->
+    <script>
+        // --- Configuration & Variables Globales ---
+        let map, marker, circle;
+        let windChart, pressureChart;
+        
+        // Données de démonstration (Structure identique à celle générée par le Python)
+        // Utilisées par défaut si l'utilisateur ne charge pas de fichier
+        const DEMO_DATA = generateDemoData();
+
+        // --- Initialisation ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            initCharts();
+            loadData(DEMO_DATA); // Charge la démo au démarrage
+            
+            // Listener pour l'upload de fichier
+            document.getElementById('jsonInput').addEventListener('change', handleFileUpload);
+        });
+
+        // --- Gestion des Fichiers ---
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    // Vérification basique
+                    if (Array.isArray(data) && data.length > 0) {
+                        loadData(data);
+                        console.log("Données chargées :", data[0]); // Debug pour voir les clés
+                        // Petit feedback visuel
+                        const indicator = document.getElementById('status-indicator');
+                        indicator.classList.remove('bg-red-900/50', 'text-red-400');
+                        indicator.classList.add('bg-green-900/50', 'text-green-400');
+                        indicator.innerHTML = '<span class="w-2 h-2 rounded-full bg-green-500"></span> SYSTÈME ACTIF';
+                    } else {
+                        throw new Error("Format incorrect");
+                    }
+                } catch (error) {
+                    console.error("Erreur JSON:", error);
+                    alert("Erreur: Le fichier JSON ne semble pas valide ou est vide.");
+                    const indicator = document.getElementById('status-indicator');
+                    indicator.classList.remove('bg-green-900/50', 'text-green-400');
+                    indicator.classList.add('bg-red-900/50', 'text-red-400');
+                    indicator.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> ERREUR DONNÉES';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- Fonctions Utilitaires Intelligentes ---
+        
+        // Trouve une valeur même si le nom de la clé a un suffixe (ex: _best_match, _gfs_global)
+        function findValue(obj, baseKey) {
+            // 1. Essai exact
+            if (obj[baseKey] !== undefined) return obj[baseKey];
+            
+            // 2. Recherche avec suffixes courants
+            const suffixes = ['_best_match', '_gfs_global', '_ecmwf'];
+            for (const suffix of suffixes) {
+                if (obj[baseKey + suffix] !== undefined) return obj[baseKey + suffix];
+            }
+            
+            // 3. Recherche générique (commence par...)
+            const key = Object.keys(obj).find(k => k.startsWith(baseKey));
+            return key ? obj[key] : 0; // Retourne 0 par défaut pour ne pas casser les graphiques
+        }
+
+        // --- Coeur Logique : Chargement des Données ---
+        function loadData(data) {
+            if (!Array.isArray(data) || data.length === 0) return;
+
+            // 1. Mise à jour de la carte (Basé sur le premier point)
+            const latest = data[0];
+            updateMap(latest.latitude, latest.longitude);
+            document.getElementById('coords-display').textContent = `Lat: ${latest.latitude}° | Lon: ${latest.longitude}°`;
+            document.getElementById('last-update').textContent = new Date().toLocaleString();
+
+            // 2. Calcul des métriques actuelles (On prend la première valeur disponible)
+            const currentWind = findValue(latest, 'wind_speed_10m');
+            const currentGusts = findValue(latest, 'wind_gusts_10m');
+            const currentPressure = findValue(latest, 'pressure_msl');
+
+            updateKPIs(currentWind, currentGusts, currentPressure);
+            updateRiskLevel(currentWind, currentPressure);
+
+            // 3. Préparation des données pour les graphiques
+            // On limite à 24h pour la lisibilité
+            const slicedData = data.slice(0, 24);
+            const labels = slicedData.map(d => new Date(d.timestamp).getHours() + 'h');
+            
+            const winds = slicedData.map(d => findValue(d, 'wind_speed_10m'));
+            const gusts = slicedData.map(d => findValue(d, 'wind_gusts_10m'));
+            const pressures = slicedData.map(d => findValue(d, 'pressure_msl'));
+
+            updateCharts(labels, winds, gusts, pressures);
+        }
+
+        // --- Mise à jour de l'UI ---
+        function updateKPIs(wind, gust, pressure) {
+            // Animation des nombres
+            document.getElementById('val-wind').textContent = wind;
+            document.getElementById('val-gusts').textContent = gust;
+            document.getElementById('val-pressure').textContent = pressure;
+
+            // Barres de progression (Échelle arbitraire : Wind max 150, Gust max 200)
+            document.getElementById('bar-wind').style.width = Math.min((wind / 150) * 100, 100) + '%';
+            document.getElementById('bar-gusts').style.width = Math.min((gust / 200) * 100, 100) + '%';
+        }
+
+        function updateRiskLevel(wind, pressure) {
+            const card = document.getElementById('risk-card');
+            const label = document.getElementById('val-risk');
+            
+            // Logique simplifiée de risque cyclonique
+            card.classList.remove('border-l-green-500', 'border-l-yellow-500', 'border-l-orange-500', 'border-l-red-500');
+            
+            // Valeurs par défaut si données manquantes (0)
+            if (!wind) wind = 0;
+            if (!pressure) pressure = 1013;
+
+            if (wind > 118 || pressure < 980) {
+                label.textContent = "ALERTE CYCLONE";
+                label.className = "text-2xl font-bold uppercase tracking-widest text-red-500 animate-pulse";
+                card.classList.add('border-l-red-500');
+            } else if (wind > 89 || pressure < 995) {
+                label.textContent = "FORTE TEMPÊTE";
+                label.className = "text-2xl font-bold uppercase tracking-widest text-orange-500";
+                card.classList.add('border-l-orange-500');
+            } else if (wind > 62) {
+                label.textContent = "TEMPÊTE MODÉRÉE";
+                label.className = "text-2xl font-bold uppercase tracking-widest text-yellow-500";
+                card.classList.add('border-l-yellow-500');
+            } else {
+                label.textContent = "NORMAL / DEPRESSION";
+                label.className = "text-2xl font-bold uppercase tracking-widest text-green-500";
+                card.classList.add('border-l-green-500');
+            }
+        }
+
+        // --- Graphiques (Chart.js) ---
+        function initCharts() {
+            // Configuration commune pour le look "Dark"
+            Chart.defaults.color = '#9ca3af';
+            Chart.defaults.borderColor = '#374151';
+
+            // Graphique Vent
+            const ctxWind = document.getElementById('windChart').getContext('2d');
+            windChart = new Chart(ctxWind, {
+                type: 'line',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { position: 'top' } },
+                    scales: { y: { beginAtZero: true, title: { display: true, text: 'km/h' } } }
+                }
+            });
+
+            // Graphique Pression
+            const ctxPres = document.getElementById('pressureChart').getContext('2d');
+            pressureChart = new Chart(ctxPres, {
+                type: 'line',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { display: false } },
+                    scales: { y: { suggestedMin: 950, suggestedMax: 1020 } } // Focus sur la variation
+                }
+            });
+        }
+
+        function updateCharts(labels, winds, gusts, pressures) {
+            // Update Vent
+            windChart.data.labels = labels;
+            windChart.data.datasets = [
+                {
+                    label: 'Vent Moyen',
+                    data: winds,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                },
+                {
+                    label: 'Rafales',
+                    data: gusts,
+                    borderColor: '#ef4444',
+                    borderDash: [5, 5],
+                    tension: 0.4,
+                    pointRadius: 0
+                }
+            ];
+            windChart.update();
+
+            // Update Pression
+            pressureChart.data.labels = labels;
+            pressureChart.data.datasets = [{
+                label: 'Pression (hPa)',
+                data: pressures,
+                borderColor: '#a855f7',
+                backgroundColor: 'rgba(168, 85, 247, 0.1)',
+                fill: true,
+                tension: 0.4
+            }];
+            pressureChart.update();
+        }
+
+        // --- Cartographie (Leaflet) ---
+        function initMap() {
+            // Vue par défaut sur l'Océan Indien
+            map = L.map('map').setView([-21.115, 55.536], 9);
+            
+            // Fond de carte sombre (CartoDB Dark Matter)
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+        }
+
+        function updateMap(lat, lon) {
+            if (marker) map.removeLayer(marker);
+            if (circle) map.removeLayer(circle);
+
+            // Marqueur de position
+            marker = L.marker([lat, lon]).addTo(map);
+            
+            // Cercle de zone d'impact simulé
+            circle = L.circle([lat, lon], {
+                color: 'red',
+                fillColor: '#f03',
+                fillOpacity: 0.2,
+                radius: 15000 // 15km
+            }).addTo(map);
+
+            map.panTo([lat, lon]);
+        }
+
+        // --- Générateur de Données Démo (Fallback) ---
+        function generateDemoData() {
+            const data = [];
+            let currentLat = -21.1;
+            let currentLon = 55.5;
+            const now = new Date();
+            
+            for(let i=0; i<48; i++) {
+                // Simulation d'une approche cyclonique (Le vent monte, la pression baisse)
+                const progress = i / 48;
+                const wind = 40 + (Math.sin(progress * Math.PI) * 80) + (Math.random() * 10);
+                const pressure = 1015 - (Math.sin(progress * Math.PI) * 40) + (Math.random() * 2);
+                
+                data.push({
+                    timestamp: new Date(now.getTime() + i * 3600000).toISOString(),
+                    latitude: currentLat,
+                    longitude: currentLon,
+                    wind_speed_10m: Math.round(wind),
+                    wind_gusts_10m: Math.round(wind * 1.4),
+                    pressure_msl: Math.round(pressure),
+                    precipitation: Math.random() * 5
+                });
+            }
+            return data;
+        }
+        
+    </script>
+</body>
+</html>
