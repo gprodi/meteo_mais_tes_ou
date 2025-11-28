@@ -85,3 +85,91 @@ Le résultat sera sauvegardé dans `cyclone_data_output.json` à la racine.
 ```bash
 pytest tests/ -v
 ```
+
+## Dashboard Interactif
+
+### Présentation
+
+Un dashboard web complet `dashboard.html` permet de visualiser et analyser les données météorologiques et cycloniques de façon intuitive.
+
+### Fonctionnalités Principales
+
+#### 🎯 4 Indicateurs Clés (KPIs)
+
+* **Vitesse Vent (Moy)** : Vitesse moyenne du vent à 10m
+* **Rafales Max** : Vitesse maximale des rafales (critère cyclonique crucial)
+* **Pression (MSL)** : Pression atmosphérique au niveau de la mer
+* **Niveau d'Intensité** : Évaluation du risque cyclonique (NORMAL, MODÉRÉ, ÉLEVÉ, EXTRÊME)
+
+#### 📊 Graphiques en Temps Réel
+
+* **Evolution sur 24h** : Courbe du vent avec mise à l'échelle dynamique
+* **Courbe de Pression** : Suivi de la pression MSL pour détecter les systèmes dépressionnaires
+
+#### 🗺️ Carte Interactive (Leaflet)
+
+* Visualisation de la zone géographique analysée
+* Marqueur et rayon de zone d'analyse
+* Clic sur la carte pour mettre à jour les coordonnées (Lat/Lon)
+
+#### 🔄 Modes d'Analyse Intelligents
+
+* **Mode Prévision** : Pour les dates futures (max 16 jours)
+* **Mode Archive** : Pour l'historique (données ERA5 jusqu'à 1945)
+* **Mode Temps Actuel** : Pour les données des 5 derniers jours
+* Détection automatique du mode selon la date sélectionnée
+
+#### 📁 Chargement de Données
+
+* Téléchargement direct de fichiers JSON (résultats de `main.py`)
+* Fallback sur données de démonstration si l'API est indisponible
+
+#### ⚙️ Contrôles Avancés
+
+* Sélecteur de date (illimité : passé, présent, futur)
+* Entrées Latitude/Longitude ajustables
+* Indicateur de statut en temps réel
+* Métadonnées affichées : Type de données, Modèle utilisé, Date d'analyse
+
+### Comment Lancer le Dashboard
+
+#### Option 1 : Ouverture Directe (Recommandée)
+
+```bash
+# Sur Windows
+start dashboard.html
+
+# Ou sur macOS/Linux
+open dashboard.html
+```
+
+#### Option 2 : Via VS Code
+
+Clic droit sur `dashboard.html` → "Open with Live Server" (si extension installée)
+
+#### Option 3 : Via un Serveur HTTP Local
+
+```bash
+# Avec Python 3
+python -m http.server 8000
+
+# Puis ouvrir http://localhost:8000 dans le navigateur
+```
+
+### Flux Typique d'Utilisation
+
+1. **Lancer le dashboard** : Ouvrir `dashboard.html` dans un navigateur
+2. **Saisir des coordonnées** (optionnel) : Par défaut, zone de l'Océan Indien (`-21.115°, 55.536°`)
+3. **Sélectionner une date** : Passé, présent ou futur
+4. **Cliquer "Lancer l'analyse"** : Le dashboard requête l'API Open-Meteo
+5. **Consulter les résultats** :
+   * KPIs mis à jour
+   * Graphiques tracés
+   * Carte repositionnée
+   * Métadonnées affichées
+
+### Bonnes Pratiques
+
+* **Données Locales** : Charger un JSON issu de `main.py` pour des analyses hors-ligne
+* **Zones Multiples** : Cliquer sur la carte ou modifier Lat/Lon pour analyser d'autres régions
+* **Historique Complet** : L'API Archive permet de remonter à 1945 pour les analyses rétrospectives
